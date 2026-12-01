@@ -131,11 +131,17 @@ export async function fetchWardenAssignment(
   const block = assignment?.assignment_value?.trim() || null
   const isAvailable = profile?.is_available !== false
   const unavailableReason = profile?.unavailable_reason?.trim() || null
-  // Prefer DB flag; fall back to known Dy. Warden emails if migration not applied yet.
+  // Prefer DB flag; fall back to known Dy. Warden identity if migration 048 is not applied.
   const DY_WARDEN_EMAILS = new Set(['kumaravel@svce.ac.in'])
+  const DY_WARDEN_IDS = new Set(['4cf3cc70-bf16-4c94-8b5b-dda4792fd870'])
   const { data: authUser } = await supabase.auth.getUser()
   const email = authUser.user?.email?.toLowerCase() ?? ''
-  const canViewAllBlocks = Boolean(profile?.can_view_all_blocks || DY_WARDEN_EMAILS.has(email))
+  const canViewAllBlocks = Boolean(
+    profile?.can_view_all_blocks
+      || DY_WARDEN_EMAILS.has(email)
+      || DY_WARDEN_IDS.has(userId)
+      || DY_WARDEN_IDS.has(authUser.user?.id ?? ''),
+  )
 
   let escalatedBlocks: string[] = []
   let allGenderBlocks: string[] = []
