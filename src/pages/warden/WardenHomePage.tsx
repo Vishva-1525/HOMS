@@ -32,6 +32,7 @@ export function WardenHomePage() {
     scopeError,
     scope,
     setAvailability,
+    setViewMode,
     refetch,
   } = useWardenDataContext()
   const [drawerMode, setDrawerMode] = useState<'approve' | 'reject' | null>(null)
@@ -121,7 +122,11 @@ export function WardenHomePage() {
       )}
 
       {scope && (
-        <WardenAvailabilityPanel scope={scope} onSetAvailability={setAvailability} />
+        <WardenAvailabilityPanel
+          scope={scope}
+          onSetAvailability={setAvailability}
+          onSetViewMode={setViewMode}
+        />
       )}
 
       <PushPermissionBanner compact />

@@ -24,9 +24,12 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 export function getRoleDisplayLabel(
   role: UserRole,
   wardenTier?: 'rt' | 'superior' | null,
+  canViewAllBlocks?: boolean | null,
 ): string {
   if (role === 'warden') {
-    return wardenTier === 'superior' ? 'Warden' : 'RT'
+    if (wardenTier === 'superior') return 'Warden'
+    if (canViewAllBlocks) return 'Dy. Warden'
+    return 'RT'
   }
   return ROLE_LABELS[role]
 }

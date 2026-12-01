@@ -3,6 +3,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useWardenScope } from '@/hooks/warden/useWardenScope'
 import { formatNetworkError } from '@/lib/network-error'
 import { normalizeHostelBlock } from '@/lib/block-display'
+import { scopeUsesBlockList } from '@/lib/warden-scope'
 import { supabase } from '@/lib/supabase'
 
 export interface WardenBlockStudent {
@@ -44,9 +45,11 @@ export function useWardenBlockStudents() {
 
   const blockLabel = useMemo(() => {
     if (!scope) return null
-    if (scope.tier === 'rt') return scope.block
-    if (scope.escalatedBlocks.length === 0) return null
-    return scope.escalatedBlocks.join(', ')
+    if (scopeUsesBlockList(scope)) {
+      if (scope.escalatedBlocks.length === 0) return null
+      return scope.viewMode === 'all' ? 'All blocks' : scope.escalatedBlocks.join(', ')
+    }
+    return scope.block
   }, [scope])
 
   const fetchStudents = useCallback(async () => {
@@ -59,12 +62,11 @@ export function useWardenBlockStudents() {
       return
     }
 
-    const blocks =
-      scope.tier === 'rt'
-        ? scope.block
-          ? [scope.block.trim()]
-          : []
-        : scope.escalatedBlocks.map((b) => b.trim()).filter(Boolean)
+    const blocks = scopeUsesBlockList(scope)
+      ? scope.escalatedBlocks.map((b) => b.trim()).filter(Boolean)
+      : scope.block
+        ? [scope.block.trim()]
+        : []
 
     if (blocks.length === 0) {
       setStudents([])

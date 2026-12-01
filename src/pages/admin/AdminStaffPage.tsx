@@ -185,6 +185,15 @@ function EditAssignmentButton({ onClick }: { onClick: () => void }) {
   )
 }
 
+function formatStaffPhone(phone: string | null | undefined): string {
+  if (!phone?.trim()) return '-'
+  return phone
+    .split(/[,;/|]+/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .join(' · ')
+}
+
 function wardenColumns(onEdit: (row: AdminStaffRow) => void) {
   return [
     { header: 'Name', accessor: 'full_name' as const },
@@ -195,7 +204,11 @@ function wardenColumns(onEdit: (row: AdminStaffRow) => void) {
       render: (row: AdminStaffRow) =>
         row.assignment_value ? formatBlockLabel(row.assignment_value) : '-',
     },
-    { header: 'Phone', accessor: 'phone' as const },
+    {
+      header: 'Phone',
+      accessor: 'phone' as const,
+      render: (row: AdminStaffRow) => formatStaffPhone(row.phone),
+    },
     {
       header: 'Status',
       accessor: 'status' as const,

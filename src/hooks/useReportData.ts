@@ -86,8 +86,10 @@ export async function fetchWardenAssignment(
   isAvailable: boolean
   unavailableReason: string | null
   escalatedBlocks: string[]
+  canViewAllBlocks: boolean
+  allGenderBlocks: string[]
 } | null> {
-  const [{ data: assignment }, { data: profile }] = await Promise.all([
+  const [{ data: assignment }, profileResult] = await Promise.all([
     supabase
       .from('staff_assignments')
       .select('assignment_value')
@@ -96,10 +98,30 @@ export async function fetchWardenAssignment(
       .maybeSingle(),
     supabase
       .from('profiles')
-      .select('gender, warden_tier, is_available, unavailable_reason')
+      .select('gender, warden_tier, is_available, unavailable_reason, can_view_all_blocks')
       .eq('id', userId)
       .maybeSingle(),
   ])
+
+  // Column may not exist until migration 048 is applied — retry without it.
+  let profile = profileResult.data as {
+    gender?: string | null
+    warden_tier?: string | null
+    is_available?: boolean | null
+    unavailable_reason?: string | null
+    can_view_all_blocks?: boolean | null
+  } | null
+
+  if (profileResult.error && /can_view_all_blocks/i.test(profileResult.error.message)) {
+    const fallback = await supabase
+      .from('profiles')
+      .select('gender, warden_tier, is_available, unavailable_reason')
+      .eq('id', userId)
+      .maybeSingle()
+    profile = fallback.data
+  } else if (profileResult.error) {
+    return null
+  }
 
   const gender =
     profile?.gender === 'female' ? 'female' : profile?.gender === 'male' ? 'male' : null
@@ -109,8 +131,30 @@ export async function fetchWardenAssignment(
   const block = assignment?.assignment_value?.trim() || null
   const isAvailable = profile?.is_available !== false
   const unavailableReason = profile?.unavailable_reason?.trim() || null
+  // Prefer DB flag; fall back to known Dy. Warden emails if migration not applied yet.
+  const DY_WARDEN_EMAILS = new Set(['kumaravel@svce.ac.in'])
+  const { data: authUser } = await supabase.auth.getUser()
+  const email = authUser.user?.email?.toLowerCase() ?? ''
+  const canViewAllBlocks = Boolean(profile?.can_view_all_blocks || DY_WARDEN_EMAILS.has(email))
 
   let escalatedBlocks: string[] = []
+  let allGenderBlocks: string[] = []
+
+  if (tier === 'superior' || canViewAllBlocks) {
+    const { data: studentBlocks } = await supabase
+      .from('students')
+      .select('hostel_block')
+      .eq('gender', gender)
+      .eq('is_active', true)
+    allGenderBlocks = [
+      ...new Set(
+        (studentBlocks ?? [])
+          .map((r) => String(r.hostel_block ?? '').trim())
+          .filter(Boolean),
+      ),
+    ].sort()
+  }
+
   if (tier === 'superior') {
     const { data: blocks, error } = await supabase.rpc('get_unavailable_rt_blocks', {
       p_gender: gender,
@@ -120,7 +164,7 @@ export async function fetchWardenAssignment(
         .map((b) => String(b ?? '').trim())
         .filter(Boolean)
     }
-  } else if (!block) {
+  } else if (!block && !canViewAllBlocks) {
     return null
   }
 
@@ -131,6 +175,8 @@ export async function fetchWardenAssignment(
     isAvailable,
     unavailableReason,
     escalatedBlocks,
+    canViewAllBlocks,
+    allGenderBlocks,
   }
 }
 

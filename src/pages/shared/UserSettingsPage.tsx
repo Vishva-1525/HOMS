@@ -7,11 +7,16 @@ import { useAuth } from '@/contexts/AuthProvider'
 import { getRoleDisplayLabel } from '@/components/layout/nav'
 
 export function UserSettingsPage() {
-  const { profile, role, signOut } = useAuth()
+  const { profile, role, user, signOut } = useAuth()
 
   if (!profile || !role) return null
 
-  const roleLabel = getRoleDisplayLabel(role, profile.warden_tier)
+  const roleLabel = getRoleDisplayLabel(
+    role,
+    profile.warden_tier,
+    profile.can_view_all_blocks
+      || user?.email?.toLowerCase() === 'kumaravel@svce.ac.in',
+  )
 
   return (
     <div className="space-y-6">

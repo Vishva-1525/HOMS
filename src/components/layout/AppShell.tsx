@@ -21,7 +21,7 @@ export function AppShell({
   unreadNotifications = 0,
   notificationSlot,
 }: AppShellProps) {
-  const { profile, role, signOut } = useAuth()
+  const { profile, role, user, signOut } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(false)
@@ -48,7 +48,12 @@ export function AppShell({
   const breadcrumb = getBreadcrumbLabel(location.pathname, navItems)
   const userName = profile.full_name
   const photoUrl = profile.avatar_url
-  const roleLabel = getRoleDisplayLabel(role, profile.warden_tier)
+  const roleLabel = getRoleDisplayLabel(
+    role,
+    profile.warden_tier,
+    profile.can_view_all_blocks
+      || user?.email?.toLowerCase() === 'kumaravel@svce.ac.in',
+  )
 
   return (
     <DashboardBackground>

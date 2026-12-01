@@ -21,6 +21,8 @@
     "import:students-csv": "node scripts/bulk-import-students-from-csv.mjs",
     "import:wardens-csv": "node scripts/import-wardens-from-csv.mjs",
     "import:superior-wardens-csv": "node scripts/import-superior-wardens-from-csv.mjs",
+    "sync:rt-roster": "node scripts/sync-rt-roster.mjs",
+    "reset:student-password": "node scripts/reset-student-password.mjs",
     "import:student-photos": "node scripts/upload-student-photos.mjs",
     "import:local-student-photos": "node scripts/upload-local-student-photos.mjs",
     "setup:web-push": "node scripts/setup-web-push.mjs",

@@ -43,6 +43,8 @@ export interface Profile {
   warden_tier?: 'rt' | 'superior' | null
   is_available?: boolean | null
   unavailable_reason?: string | null
+  /** Dy. Warden: may toggle assigned block ↔ all same-gender blocks. */
+  can_view_all_blocks?: boolean | null
   created_at: string
 }
 

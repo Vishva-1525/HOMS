@@ -4,7 +4,11 @@ import { formatNetworkError } from '@/lib/network-error'
 import { normalizeHostelBlock } from '@/lib/block-display'
 import { readSessionCache, writeSessionCache } from '@/lib/query-cache'
 import { isApprovedToday, isOverdueReturn, isStudentCurrentlyOut } from '@/lib/warden'
-import { passMatchesWardenScope, type WardenScope } from '@/lib/warden-scope'
+import {
+  passMatchesWardenScope,
+  scopeUsesBlockList,
+  type WardenScope,
+} from '@/lib/warden-scope'
 import { useWardenScope } from '@/hooks/warden/useWardenScope'
 import { supabase } from '@/lib/supabase'
 import type {
@@ -34,6 +38,7 @@ interface WardenData {
   scopeError: string | null
   scope: ReturnType<typeof useWardenScope>['scope']
   setAvailability: ReturnType<typeof useWardenScope>['setAvailability']
+  setViewMode: ReturnType<typeof useWardenScope>['setViewMode']
   refetchScope: ReturnType<typeof useWardenScope>['refetch']
   refetch: () => Promise<void>
 }
@@ -97,10 +102,9 @@ function mergePasses(chunks: OutpassWithStudent[]): OutpassWithStudent[] {
 }
 
 function scopeSessionKey(scope: WardenScope): string {
-  const blocks =
-    scope.tier === 'superior'
-      ? scope.escalatedBlocks.join(',')
-      : (scope.block ?? '')
+  const blocks = scopeUsesBlockList(scope)
+    ? `${scope.viewMode}:${scope.escalatedBlocks.join(',')}`
+    : (scope.block ?? '')
   return `warden-home:${scope.tier}:${scope.gender}:${blocks}`
 }
 
@@ -108,16 +112,16 @@ function scopeSessionKey(scope: WardenScope): string {
 function applyScopeFilters<T extends { eq: Function; in: Function }>(query: T, scope: WardenScope): T {
   let next = query.eq('students.gender', scope.gender) as T
 
-  if (scope.tier === 'rt' && scope.block) {
-    next = next.eq('students.hostel_block', normalizeHostelBlock(scope.block)) as T
-  } else if (scope.tier === 'superior') {
+  if (scopeUsesBlockList(scope)) {
     const blocks = scope.escalatedBlocks.map(normalizeHostelBlock).filter(Boolean)
     if (blocks.length === 0) {
-      // No escalated blocks — force empty result via impossible filter
+      // No escalated / view-all blocks — force empty result via impossible filter
       next = next.eq('students.hostel_block', '__none__') as T
     } else {
       next = next.in('students.hostel_block', blocks) as T
     }
+  } else if (scope.block) {
+    next = next.eq('students.hostel_block', normalizeHostelBlock(scope.block)) as T
   }
 
   return next
@@ -181,6 +185,7 @@ export function useWardenData(): WardenData {
     loading: scopeLoading,
     error: scopeError,
     setAvailability,
+    setViewMode,
     refetch: refetchScope,
   } = useWardenScope()
 
@@ -418,6 +423,7 @@ export function useWardenData(): WardenData {
       scopeError,
       scope,
       setAvailability,
+      setViewMode,
       refetchScope,
       refetch: fetchData,
     }),
@@ -435,6 +441,7 @@ export function useWardenData(): WardenData {
       scopeError,
       scope,
       setAvailability,
+      setViewMode,
       refetchScope,
       fetchData,
     ],

@@ -64,6 +64,7 @@ export function PassDetailSheet({
 }: PassDetailSheetProps) {
   const { profile } = useAuth()
   const [wardenName, setWardenName] = useState<string | null>(null)
+  const [wardenPhone, setWardenPhone] = useState<string | null>(null)
   const [showCancelDialog, setShowCancelDialog] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [showExtensionForm, setShowExtensionForm] = useState(false)
@@ -83,15 +84,19 @@ export function PassDetailSheet({
   useEffect(() => {
     if (!pass?.approved_by) {
       setWardenName(null)
+      setWardenPhone(null)
       return
     }
 
     supabase
       .from('profiles')
-      .select('full_name')
+      .select('full_name, phone')
       .eq('id', pass.approved_by)
       .maybeSingle()
-      .then(({ data }) => setWardenName(data?.full_name ?? null))
+      .then(({ data }) => {
+        setWardenName(data?.full_name ?? null)
+        setWardenPhone(data?.phone?.trim() || null)
+      })
   }, [pass?.approved_by])
 
   useEffect(() => {
@@ -240,7 +245,16 @@ export function PassDetailSheet({
               <DetailRow label="Departure" value={formatReturnTime(pass.departure_at)} />
               <DetailRow label="Return by" value={formatReturnTime(pass.return_by)} />
               {pass.approved_by && (
-                <DetailRow label="Approved by" value={wardenName ?? 'Loading…'} />
+                <DetailRow
+                  label="Approved by"
+                  value={
+                    wardenName
+                      ? wardenPhone
+                        ? `${wardenName} · ${wardenPhone.split(/[,;/|]+/).map((p) => p.trim()).filter(Boolean).join(' · ')}`
+                        : wardenName
+                      : 'Loading…'
+                  }
+                />
               )}
               {pass.status === 'cancelled' && (
                 <DetailRow

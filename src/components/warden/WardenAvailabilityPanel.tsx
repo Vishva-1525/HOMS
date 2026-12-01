@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import type { WardenScope } from '@/lib/warden-scope'
+import { formatBlockLabel } from '@/lib/block-display'
+import type { WardenScope, WardenViewMode } from '@/lib/warden-scope'
 import { cn } from '@/lib/utils'
 
 interface WardenAvailabilityPanelProps {
@@ -10,18 +11,73 @@ interface WardenAvailabilityPanelProps {
     isAvailable: boolean,
     reason?: string,
   ) => Promise<{ error: string | null }>
+  onSetViewMode?: (mode: WardenViewMode) => void
+}
+
+function BlockViewToggle({
+  scope,
+  onSetViewMode,
+}: {
+  scope: WardenScope
+  onSetViewMode: (mode: WardenViewMode) => void
+}) {
+  const homeLabel = scope.block ? formatBlockLabel(scope.block) : 'Home block'
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#1A5CA0]" aria-hidden />
+        <p className="text-sm font-medium text-[var(--glass-fg)]">Block view</p>
+      </div>
+      <div
+        className="inline-flex rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg-muted)] p-0.5"
+        role="group"
+        aria-label="Block view mode"
+      >
+        <button
+          type="button"
+          onClick={() => onSetViewMode('home')}
+          className={cn(
+            'rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
+            scope.viewMode === 'home'
+              ? 'bg-[#1A5CA0] text-white shadow-sm'
+              : 'text-[var(--glass-fg-muted)] hover:text-[var(--glass-fg)]',
+          )}
+        >
+          {homeLabel} only
+        </button>
+        <button
+          type="button"
+          onClick={() => onSetViewMode('all')}
+          className={cn(
+            'rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
+            scope.viewMode === 'all'
+              ? 'bg-[#1A5CA0] text-white shadow-sm'
+              : 'text-[var(--glass-fg-muted)] hover:text-[var(--glass-fg)]',
+          )}
+        >
+          All blocks
+        </button>
+      </div>
+      <p className="text-xs leading-relaxed text-[var(--glass-fg-muted)]">
+        {scope.viewMode === 'home'
+          ? `Showing requests and students for ${homeLabel}.`
+          : `Showing all ${scope.gender} hostel blocks.`}
+      </p>
+    </div>
+  )
 }
 
 export function WardenAvailabilityPanel({
   scope,
   onSetAvailability,
+  onSetViewMode,
 }: WardenAvailabilityPanelProps) {
   const [showReasonForm, setShowReasonForm] = useState(false)
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (scope.tier === 'superior') {
+  if (scope.tier === 'superior' && !scope.canToggleBlockView) {
     return (
       <div className="dashboard-surface px-4 py-3.5 sm:px-5">
         <div className="flex items-center gap-2">
@@ -63,9 +119,16 @@ export function WardenAvailabilityPanel({
   }
 
   const onDuty = scope.isAvailable
+  const showToggle = scope.canToggleBlockView && onSetViewMode
 
   return (
     <div className="dashboard-surface overflow-hidden">
+      {showToggle && (
+        <div className="border-b border-[var(--glass-border)] px-4 py-3.5 sm:px-5">
+          <BlockViewToggle scope={scope} onSetViewMode={onSetViewMode} />
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

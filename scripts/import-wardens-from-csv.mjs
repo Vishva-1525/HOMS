@@ -155,7 +155,7 @@ async function main() {
     const block = normalizeHostelBlock(raw.block ?? raw.hostel_block ?? '')
     const gender = normalizeGender(raw.gender)
 
-    if (!full_name || !email || !block || !gender) {
+    if (!full_name || !email || !gender) {
       failed += 1
       console.error(`SKIP invalid row: ${email || full_name || 'unknown'}`)
       continue
@@ -199,18 +199,26 @@ async function main() {
       })
       if (profileError) throw new Error(profileError.message)
 
-      const { error: assignmentError } = await admin.from('staff_assignments').upsert(
-        {
-          profile_id: userId,
-          assignment_type: 'block',
-          assignment_value: block,
-        },
-        { onConflict: 'profile_id,assignment_type' },
-      )
-      if (assignmentError) throw new Error(assignmentError.message)
+      if (block) {
+        const { error: assignmentError } = await admin.from('staff_assignments').upsert(
+          {
+            profile_id: userId,
+            assignment_type: 'block',
+            assignment_value: block,
+          },
+          { onConflict: 'profile_id,assignment_type' },
+        )
+        if (assignmentError) throw new Error(assignmentError.message)
+      } else {
+        await admin
+          .from('staff_assignments')
+          .delete()
+          .eq('profile_id', userId)
+          .eq('assignment_type', 'block')
+      }
 
-      credentials.push({ email, password, block, gender, full_name })
-      console.log(`OK ${gender} ${block}: ${email}`)
+      credentials.push({ email, password, block: block || '(unassigned)', gender, full_name })
+      console.log(`OK ${gender} ${block || '(unassigned)'}: ${email}`)
     } catch (err) {
       failed += 1
       console.error(`FAIL ${email}: ${err instanceof Error ? err.message : String(err)}`)
