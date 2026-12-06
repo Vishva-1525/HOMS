@@ -36,3 +36,4 @@ data/first-year-import-report.json
 
 data/photo_2026_be_btech/
 data/students-missing-photos.xlsx
+.env*

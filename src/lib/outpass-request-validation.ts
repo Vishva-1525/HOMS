@@ -55,7 +55,16 @@ export function getPassTypeDurationHint(
       return 'Stay Pass: no maximum duration - set any return after departure.'
     case 'special_pass':
       if (specialPurpose === 'internship') {
-        return `Internship: QR valid up to ${limits.maxInternshipDays} days - reusable for daily exit and entry.`
+        const days = limits.maxInternshipDays
+        const weeks = days % 7 === 0 ? days / 7 : null
+        const months = days % 30 === 0 ? days / 30 : null
+        const human =
+          months != null
+            ? `${months} month${months === 1 ? '' : 's'}`
+            : weeks != null
+              ? `${weeks} week${weeks === 1 ? '' : 's'}`
+              : `${days} days`
+        return `Internship: choose a return date up to ${human} (${days} days) from departure. Same QR for daily exit and entry until then.`
       }
       return `Special Pass: return within ${limits.maxSpecialPassDays} days of departure.`
     case 'night_pass':

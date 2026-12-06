@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { useStudentPassLimits } from '@/hooks/useStudentPassLimits'
 import {
   INITIAL_NEW_REQUEST_FORM,
+  getPassTypeDurationHint,
   getReturnDatetimeBounds,
   isNewRequestFormDirty,
   validateNewRequestForm,
@@ -272,6 +273,11 @@ export function StudentNewRequestPage() {
             calendarMap={EMPTY_CALENDAR}
             requireAcademicDay={false}
           />
+          {form.passType && (
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--glass-fg-muted)]">
+              {getPassTypeDurationHint(form.passType, form.specialPurpose, passLimits)}
+            </p>
+          )}
           {!form.passType && !submitting && (
             <button
               type="button"
