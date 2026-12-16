@@ -59,28 +59,33 @@ Deno.serve(async (req) => {
       .maybeSingle()
 
     const name = profile?.full_name?.trim() ?? ''
-    let confirmationSent = true
-    try {
-      await sendMail({
-        to: account.email,
-        subject: 'SVCE HOMS — Your password was changed',
-        text: [
-          name ? `Dear ${name},` : 'Hello,',
-          '',
-          'Your password for the SVCE Hostel Outpass System was changed successfully.',
-          'If you did not make this change, contact the hostel warden office immediately.',
-        ].join('\n'),
-        html: `
+    const targets = account.deliveryEmails?.length
+      ? account.deliveryEmails
+      : [account.deliveryEmail]
+    let confirmationSent = false
+    for (const to of targets) {
+      try {
+        await sendMail({
+          to,
+          subject: 'SVCE HOMS — Your password was changed',
+          text: [
+            name ? `Dear ${name},` : 'Hello,',
+            '',
+            'Your password for the SVCE Hostel Outpass System was changed successfully.',
+            'If you did not make this change, contact the hostel warden office immediately.',
+          ].join('\n'),
+          html: `
           <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#0f172a;line-height:1.5">
             <p>${name ? `Dear ${escapeHtml(name)},` : 'Hello,'}</p>
             <p>Your password for the SVCE Hostel Outpass System was changed successfully.</p>
             <p>If you did not make this change, contact the hostel warden office immediately.</p>
           </div>
         `,
-      })
-    } catch (err) {
-      confirmationSent = false
-      console.error('password-reset-confirm mail failure:', err)
+        })
+        confirmationSent = true
+      } catch (err) {
+        console.error(`password-reset-confirm mail failure for ${to}:`, err)
+      }
     }
 
     return json({

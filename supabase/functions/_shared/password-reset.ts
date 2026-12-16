@@ -31,7 +31,64 @@ export function maskEmail(email: string): string {
 
 export interface ResetAccount {
   id: string
+  /** Auth login email (college email for students). */
   email: string
+  /**
+   * Primary inbox for OTP emails (shown masked in the UI).
+   * Students: parent_email when present, otherwise college email.
+   */
+  deliveryEmail: string
+  /**
+   * All addresses that should receive the code.
+   * Students with a parent email get both parent + college for delivery reliability.
+   */
+  deliveryEmails: string[]
+}
+
+function normalizeEmail(value: string | null | undefined): string | null {
+  const email = (value ?? '').trim().toLowerCase()
+  if (!email || !email.includes('@')) return null
+  return email
+}
+
+function uniqueEmails(...values: Array<string | null | undefined>): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const value of values) {
+    const email = normalizeEmail(value)
+    if (!email || seen.has(email)) continue
+    seen.add(email)
+    out.push(email)
+  }
+  return out
+}
+
+function studentDelivery(authEmail: string, parentEmail: string | null): Pick<
+  ResetAccount,
+  'deliveryEmail' | 'deliveryEmails'
+> {
+  const deliveryEmails = uniqueEmails(parentEmail, authEmail)
+  return {
+    deliveryEmail: deliveryEmails[0] ?? authEmail,
+    deliveryEmails: deliveryEmails.length > 0 ? deliveryEmails : [authEmail],
+  }
+}
+
+async function withStudentDeliveryEmail(
+  admin: SupabaseClient,
+  account: { id: string; email: string },
+): Promise<ResetAccount> {
+  const { data: student } = await admin
+    .from('students')
+    .select('parent_email')
+    .eq('id', account.id)
+    .maybeSingle()
+
+  return {
+    id: account.id,
+    email: account.email,
+    ...studentDelivery(account.email, normalizeEmail(student?.parent_email)),
+  }
 }
 
 async function findAuthUserByEmail(admin: SupabaseClient, email: string): Promise<ResetAccount | null> {
@@ -45,7 +102,12 @@ async function findAuthUserByEmail(admin: SupabaseClient, email: string): Promis
     if (res.ok) {
       const payload = (await res.json()) as { users?: Array<{ id: string; email?: string }> }
       const match = payload.users?.find((u) => u.email?.toLowerCase() === email)
-      if (match?.email) return { id: match.id, email: match.email.toLowerCase() }
+      if (match?.email) {
+        return withStudentDeliveryEmail(admin, {
+          id: match.id,
+          email: match.email.toLowerCase(),
+        })
+      }
     }
   } catch {
     // fall through to pagination
@@ -55,7 +117,12 @@ async function findAuthUserByEmail(admin: SupabaseClient, email: string): Promis
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 })
     if (error || !data?.users?.length) break
     const match = data.users.find((u) => u.email?.toLowerCase() === email)
-    if (match?.email) return { id: match.id, email: match.email.toLowerCase() }
+    if (match?.email) {
+      return withStudentDeliveryEmail(admin, {
+        id: match.id,
+        email: match.email.toLowerCase(),
+      })
+    }
     if (data.users.length < 200) break
   }
 
@@ -76,7 +143,7 @@ export async function resolveResetAccount(
 
   const { data: student } = await admin
     .from('students')
-    .select('id')
+    .select('id, parent_email')
     .ilike('reg_number', value.replace(/[%_\\]/g, '\\$&'))
     .maybeSingle()
 
@@ -84,7 +151,13 @@ export async function resolveResetAccount(
 
   const { data, error } = await admin.auth.admin.getUserById(student.id)
   if (error || !data.user?.email) return null
-  return { id: data.user.id, email: data.user.email.toLowerCase() }
+
+  const authEmail = data.user.email.toLowerCase()
+  return {
+    id: data.user.id,
+    email: authEmail,
+    ...studentDelivery(authEmail, normalizeEmail(student.parent_email)),
+  }
 }
 
 export interface OtpRow {

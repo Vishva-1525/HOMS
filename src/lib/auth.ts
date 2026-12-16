@@ -60,7 +60,7 @@ function normalizeResetIdentifier(identifier: string): string {
   return isEmailIdentifier(trimmed) ? trimmed.toLowerCase() : trimmed.toUpperCase()
 }
 
-/** Send a 6-digit verification code to the account email (email or register number). */
+/** Send a 6-digit verification code (students → parent email when on file). */
 export async function requestPasswordResetOtp(identifier: string): Promise<string> {
   const data = await invokePasswordReset(
     'password-reset-request',

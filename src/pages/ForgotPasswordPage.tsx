@@ -137,7 +137,8 @@ export function ForgotPasswordPage() {
               disabled={submitting}
             />
             <p className="text-xs text-muted-foreground">
-              We&apos;ll send a 6-digit verification code to the email on your account.
+              Students: the 6-digit code goes to the parent email on file (college email if none).
+              Staff: the code goes to your login email.
             </p>
           </div>
 
